@@ -1,0 +1,45 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>BGMI Overlay</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link href="https://fonts.googleapis.com/css2?family=Rajdhani:wght@500;600;700&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="css/overlay.css">
+</head>
+<body>
+  <div id="overlay-container" class="visible">
+    <!-- Match Info Bar (optional, top right) -->
+    <div id="match-info">
+      <span id="match-title">BGMI CUSTOM ROOM</span>
+      <span class="match-divider">|</span>
+      <span id="match-map">ERANGEL</span>
+      <span class="match-divider">|</span>
+      <span>MATCH <span id="match-number">1</span></span>
+    </div>
+
+    <!-- Team Stats Sidebar -->
+    <div class="overlay-sidebar">
+      <div class="sidebar-header">
+        <span class="h-team">TEAM</span>
+        <span class="h-fin">FIN.</span>
+        <span class="h-alive">ALIVE</span>
+      </div>
+      <div id="team-list"></div>
+    </div>
+
+    <!-- Legend -->
+    <div class="overlay-legend">
+      <span class="legend-item">
+        <span class="legend-bar alive"></span> ALIVE
+      </span>
+      <span class="legend-item">
+        <span class="legend-bar dead"></span> ELIMINATED
+      </span>
+    </div>
+  </div>
+
+  <script src="js/overlay.js"></script>
+</body>
+</html>

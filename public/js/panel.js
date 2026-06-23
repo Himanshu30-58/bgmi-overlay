@@ -1,0 +1,324 @@
+// ─── Panel Logic ─────────────────────────────────────────────
+let ws;
+let currentState = null;
+
+// ─── DOM Refs ────────────────────────────────────────────────
+const $ = (sel) => document.querySelector(sel);
+const statusEl = $('#connection-status');
+const statusText = statusEl.querySelector('.status-text');
+const btnOverlay = $('#btn-toggle-overlay');
+const btnReset = $('#btn-reset');
+const inputTitle = $('#input-title');
+const inputMap = $('#input-map');
+const inputMatchNum = $('#input-match-num');
+const inputTeamCount = $('#input-team-count');
+const toggleSort = $('#toggle-sort');
+const teamsGrid = $('#teams-grid');
+
+// Stats
+const statTeamsAlive = $('#stat-teams-alive');
+const statPlayersAlive = $('#stat-players-alive');
+const statEliminated = $('#stat-eliminated');
+const statTotalFin = $('#stat-total-fin');
+
+// ─── WebSocket ───────────────────────────────────────────────
+function connect() {
+  const protocol = location.protocol === 'https:' ? 'wss:' : 'ws:';
+  ws = new WebSocket(`${protocol}//${location.host}`);
+
+  ws.onopen = () => {
+    statusEl.className = 'status connected';
+    statusText.textContent = 'Connected';
+  };
+
+  ws.onmessage = (event) => {
+    const msg = JSON.parse(event.data);
+    if (msg.type === 'state') {
+      currentState = msg.data;
+      syncUI();
+    }
+  };
+
+  ws.onclose = () => {
+    statusEl.className = 'status disconnected';
+    statusText.textContent = 'Disconnected';
+    setTimeout(connect, 2000);
+  };
+
+  ws.onerror = () => ws.close();
+}
+
+function send(data) {
+  if (ws && ws.readyState === 1) {
+    ws.send(JSON.stringify(data));
+  }
+}
+
+// ─── Sync UI with State ──────────────────────────────────────
+function syncUI() {
+  if (!currentState) return;
+
+  // Update match settings (only if not focused)
+  if (document.activeElement !== inputTitle) {
+    inputTitle.value = currentState.matchTitle;
+  }
+  inputMap.value = currentState.mapName;
+  if (document.activeElement !== inputMatchNum) {
+    inputMatchNum.value = currentState.matchNumber;
+  }
+  if (document.activeElement !== inputTeamCount) {
+    inputTeamCount.value = currentState.teams.length;
+  }
+  toggleSort.checked = currentState.sortByAlive;
+
+  // Overlay toggle button
+  if (currentState.showOverlay) {
+    btnOverlay.textContent = '📺 Overlay ON';
+    btnOverlay.classList.remove('off');
+  } else {
+    btnOverlay.textContent = '📺 Overlay OFF';
+    btnOverlay.classList.add('off');
+  }
+
+  // Stats
+  const teamsAlive = currentState.teams.filter(t => t.players.some(p => p)).length;
+  const playersAlive = currentState.teams.reduce((s, t) => s + t.players.filter(p => p).length, 0);
+  const totalPlayers = currentState.teams.length * 4;
+  const totalFin = currentState.teams.reduce((s, t) => s + t.finishes, 0);
+
+  statTeamsAlive.textContent = `${teamsAlive}/${currentState.teams.length}`;
+  statPlayersAlive.textContent = `${playersAlive}/${totalPlayers}`;
+  statEliminated.textContent = totalPlayers - playersAlive;
+  statTotalFin.textContent = totalFin;
+
+  // Render team cards
+  renderTeamCards();
+}
+
+// ─── Render Team Cards ───────────────────────────────────────
+function renderTeamCards() {
+  const teams = currentState.teams;
+
+  // Check if cards need full rebuild
+  const existingCards = teamsGrid.querySelectorAll('.team-card');
+  const needsRebuild = existingCards.length !== teams.length;
+
+  if (needsRebuild) {
+    teamsGrid.innerHTML = teams.map(team => buildTeamCardHTML(team)).join('');
+    attachCardEvents();
+  } else {
+    // Update existing cards in place
+    teams.forEach((team, idx) => {
+      updateTeamCard(existingCards[idx], team);
+    });
+  }
+}
+
+function buildTeamCardHTML(team) {
+  const aliveCount = team.players.filter(p => p).length;
+  const isEliminated = aliveCount === 0;
+
+  return `
+    <div class="team-card ${isEliminated ? 'team-eliminated' : ''}" data-team-id="${team.id}">
+      <div class="card-header">
+        <span class="team-number">#${team.id}</span>
+        <div class="card-actions">
+          ${isEliminated
+            ? `<button class="card-btn btn-revive" data-action="revive" data-id="${team.id}" title="Revive all players">REVIVE</button>`
+            : `<button class="card-btn btn-elim" data-action="eliminate" data-id="${team.id}" title="Eliminate entire team">ELIM ALL</button>`
+          }
+        </div>
+      </div>
+
+      <input type="text" class="team-name-input" 
+        data-id="${team.id}" 
+        value="${escapeAttr(team.name)}" 
+        placeholder="Team name"
+        spellcheck="false">
+
+      <div class="finishes-row">
+        <span class="finishes-label">Finishes</span>
+        <div class="finishes-controls">
+          <button class="fin-btn" data-action="fin-dec" data-id="${team.id}">−</button>
+          <span class="fin-value" data-fin-id="${team.id}">${team.finishes}</span>
+          <button class="fin-btn" data-action="fin-inc" data-id="${team.id}">+</button>
+        </div>
+      </div>
+
+      <div class="player-bars-row">
+        ${team.players.map((alive, i) => `
+          <div class="player-bar ${alive ? 'alive' : 'dead'}" 
+               data-team-id="${team.id}" 
+               data-player="${i}"
+               title="Player ${i + 1}">
+            P${i + 1}
+          </div>
+        `).join('')}
+      </div>
+    </div>
+  `;
+}
+
+function updateTeamCard(cardEl, team) {
+  const aliveCount = team.players.filter(p => p).length;
+  const isEliminated = aliveCount === 0;
+
+  // Update eliminated state
+  if (isEliminated) {
+    cardEl.classList.add('team-eliminated');
+  } else {
+    cardEl.classList.remove('team-eliminated');
+  }
+
+  // Update team number badge class
+  const numEl = cardEl.querySelector('.team-number');
+  if (numEl) numEl.textContent = `#${team.id}`;
+
+  // Update action buttons
+  const actionsEl = cardEl.querySelector('.card-actions');
+  if (isEliminated) {
+    actionsEl.innerHTML = `<button class="card-btn btn-revive" data-action="revive" data-id="${team.id}" title="Revive all players">REVIVE</button>`;
+  } else {
+    actionsEl.innerHTML = `<button class="card-btn btn-elim" data-action="eliminate" data-id="${team.id}" title="Eliminate entire team">ELIM ALL</button>`;
+  }
+
+  // Update name input (only if not focused)
+  const nameInput = cardEl.querySelector('.team-name-input');
+  if (nameInput && document.activeElement !== nameInput) {
+    nameInput.value = team.name;
+  }
+
+  // Update finishes
+  const finVal = cardEl.querySelector(`[data-fin-id="${team.id}"]`);
+  if (finVal) finVal.textContent = team.finishes;
+
+  // Update player bars
+  const bars = cardEl.querySelectorAll('.player-bar');
+  team.players.forEach((alive, i) => {
+    if (bars[i]) {
+      bars[i].className = `player-bar ${alive ? 'alive' : 'dead'}`;
+    }
+  });
+}
+
+// ─── Event Handlers ──────────────────────────────────────────
+function attachCardEvents() {
+  // Use event delegation on the grid
+  // Already handled by the grid-level listener
+}
+
+// Grid-level event delegation
+teamsGrid.addEventListener('click', (e) => {
+  const target = e.target;
+
+  // Player bar click
+  if (target.classList.contains('player-bar')) {
+    const teamId = parseInt(target.dataset.teamId);
+    const playerIdx = parseInt(target.dataset.player);
+    send({ type: 'togglePlayer', teamId, playerIndex: playerIdx });
+    return;
+  }
+
+  // Action buttons
+  const actionBtn = target.closest('[data-action]');
+  if (actionBtn) {
+    const action = actionBtn.dataset.action;
+    const id = parseInt(actionBtn.dataset.id);
+
+    switch (action) {
+      case 'eliminate':
+        send({ type: 'eliminateTeam', teamId: id });
+        break;
+      case 'revive':
+        send({ type: 'reviveTeam', teamId: id });
+        break;
+      case 'fin-inc': {
+        const team = currentState.teams.find(t => t.id === id);
+        if (team) send({ type: 'updateFinishes', teamId: id, finishes: team.finishes + 1 });
+        break;
+      }
+      case 'fin-dec': {
+        const team = currentState.teams.find(t => t.id === id);
+        if (team) send({ type: 'updateFinishes', teamId: id, finishes: Math.max(0, team.finishes - 1) });
+        break;
+      }
+    }
+  }
+});
+
+// Team name changes
+teamsGrid.addEventListener('change', (e) => {
+  if (e.target.classList.contains('team-name-input')) {
+    const id = parseInt(e.target.dataset.id);
+    send({ type: 'updateTeamName', teamId: id, name: e.target.value.toUpperCase() });
+  }
+});
+
+// ─── Top Bar Controls ────────────────────────────────────────
+btnOverlay.addEventListener('click', () => {
+  send({ type: 'toggleOverlay', show: !currentState.showOverlay });
+});
+
+btnReset.addEventListener('click', () => {
+  showConfirmDialog(
+    'Reset Match?',
+    'This will reset all kills and revive all players. Match number will increment by 1.',
+    () => send({ type: 'resetMatch' })
+  );
+});
+
+// Match settings
+inputTitle.addEventListener('change', () => {
+  send({ type: 'updateMatch', matchTitle: inputTitle.value });
+});
+
+inputMap.addEventListener('change', () => {
+  send({ type: 'updateMatch', mapName: inputMap.value });
+});
+
+inputMatchNum.addEventListener('change', () => {
+  send({ type: 'updateMatch', matchNumber: parseInt(inputMatchNum.value) || 1 });
+});
+
+inputTeamCount.addEventListener('change', () => {
+  const count = parseInt(inputTeamCount.value) || 16;
+  send({ type: 'setTeamCount', count });
+});
+
+toggleSort.addEventListener('change', () => {
+  send({ type: 'toggleSort', sortByAlive: toggleSort.checked });
+});
+
+// ─── Confirm Dialog ──────────────────────────────────────────
+function showConfirmDialog(title, message, onConfirm) {
+  const overlay = document.createElement('div');
+  overlay.className = 'confirm-overlay';
+  overlay.innerHTML = `
+    <div class="confirm-dialog">
+      <h3>${title}</h3>
+      <p>${message}</p>
+      <div class="confirm-buttons">
+        <button class="btn btn-cancel" id="confirm-cancel">Cancel</button>
+        <button class="btn btn-red" id="confirm-ok">Reset</button>
+      </div>
+    </div>
+  `;
+  document.body.appendChild(overlay);
+
+  overlay.querySelector('#confirm-cancel').addEventListener('click', () => overlay.remove());
+  overlay.querySelector('#confirm-ok').addEventListener('click', () => {
+    onConfirm();
+    overlay.remove();
+  });
+  overlay.addEventListener('click', (e) => {
+    if (e.target === overlay) overlay.remove();
+  });
+}
+
+// ─── Helpers ─────────────────────────────────────────────────
+function escapeAttr(str) {
+  return str.replace(/"/g, '&quot;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+}
+
+// ─── Start ───────────────────────────────────────────────────
+connect();

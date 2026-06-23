@@ -1,0 +1,104 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>BGMI Control Panel</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=Rajdhani:wght@600;700&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="css/panel.css">
+</head>
+<body>
+  <!-- ─── Top Bar ──────────────────────────────────── -->
+  <header class="top-bar">
+    <div class="top-bar-left">
+      <div class="logo">
+        <span class="logo-icon">🎮</span>
+        <span class="logo-text">BGMI <span class="logo-accent">PRODUCTION</span></span>
+      </div>
+      <div id="connection-status" class="status disconnected">
+        <span class="status-dot"></span>
+        <span class="status-text">Disconnected</span>
+      </div>
+    </div>
+    <div class="top-bar-right">
+      <button id="btn-toggle-overlay" class="btn btn-teal" title="Show/Hide overlay in OBS">
+        <span class="btn-icon">📺</span> Overlay ON
+      </button>
+      <button id="btn-reset" class="btn btn-red" title="Reset all stats for new match">
+        <span class="btn-icon">🔄</span> New Match
+      </button>
+    </div>
+  </header>
+
+  <!-- ─── Match Settings ──────────────────────────── -->
+  <section class="match-settings">
+    <div class="settings-group">
+      <label>Match Title</label>
+      <input type="text" id="input-title" value="BGMI CUSTOM ROOM" placeholder="e.g. BGMI SCRIMS S1">
+    </div>
+    <div class="settings-group">
+      <label>Map</label>
+      <select id="input-map">
+        <option value="ERANGEL">Erangel</option>
+        <option value="MIRAMAR">Miramar</option>
+        <option value="SANHOK">Sanhok</option>
+        <option value="VIKENDI">Vikendi</option>
+        <option value="LIVIK">Livik</option>
+        <option value="NUSA">Nusa</option>
+      </select>
+    </div>
+    <div class="settings-group">
+      <label>Match #</label>
+      <input type="number" id="input-match-num" value="1" min="1" max="99">
+    </div>
+    <div class="settings-group">
+      <label>Teams</label>
+      <input type="number" id="input-team-count" value="16" min="1" max="25">
+    </div>
+    <div class="settings-group">
+      <label>Sort by Alive</label>
+      <label class="toggle-switch">
+        <input type="checkbox" id="toggle-sort" checked>
+        <span class="toggle-slider"></span>
+      </label>
+    </div>
+  </section>
+
+  <!-- ─── Live Stats Summary ──────────────────────── -->
+  <section class="stats-summary">
+    <div class="stat-card">
+      <span class="stat-value" id="stat-teams-alive">16</span>
+      <span class="stat-label">Teams Alive</span>
+    </div>
+    <div class="stat-card">
+      <span class="stat-value" id="stat-players-alive">64</span>
+      <span class="stat-label">Players Alive</span>
+    </div>
+    <div class="stat-card eliminated-stat">
+      <span class="stat-value" id="stat-eliminated">0</span>
+      <span class="stat-label">Eliminated</span>
+    </div>
+    <div class="stat-card">
+      <span class="stat-value" id="stat-total-fin">0</span>
+      <span class="stat-label">Total Finishes</span>
+    </div>
+  </section>
+
+  <!-- ─── Team Cards Grid ─────────────────────────── -->
+  <section class="teams-grid" id="teams-grid">
+    <!-- Dynamically generated -->
+  </section>
+
+  <!-- ─── Help Footer ─────────────────────────────── -->
+  <footer class="help-footer">
+    <p>
+      <strong>OBS Setup:</strong> Add <code>http://localhost:3000/overlay.html</code> as a Browser Source (1920×1080) • 
+      Click player bars to toggle alive/dead • 
+      Use +/- for kills
+    </p>
+  </footer>
+
+  <script src="js/panel.js"></script>
+</body>
+</html>
