@@ -17,6 +17,8 @@ function connect() {
       const oldState = currentState;
       currentState = msg.data;
       renderOverlay(oldState);
+    } else if (msg.type === 'teamEliminated') {
+      showEliminationBanner(msg.data);
     }
   };
 
@@ -121,3 +123,28 @@ function escapeHtml(text) {
 
 // Start connection
 connect();
+
+let eliminationTimeout;
+function showEliminationBanner(teamData) {
+  const banner = document.getElementById('elimination-banner');
+  const nameEl = document.getElementById('elim-team-name');
+  const finishesEl = document.getElementById('elim-finishes');
+
+  nameEl.textContent = teamData.name;
+  finishesEl.textContent = `${teamData.finishes} FINISH${teamData.finishes === 1 ? '' : 'ES'}`;
+
+  // Clear any existing timeout to reset animation if it happens quickly
+  clearTimeout(eliminationTimeout);
+
+  banner.classList.remove('show');
+  
+  // Small delay to allow DOM to process class removal before adding it back
+  setTimeout(() => {
+    banner.classList.add('show');
+    
+    // Hide after 5 seconds
+    eliminationTimeout = setTimeout(() => {
+      banner.classList.remove('show');
+    }, 5000);
+  }, 50);
+}

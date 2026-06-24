@@ -57,8 +57,13 @@ wss.on('connection', (ws) => {
         case 'togglePlayer': {
           const team = gameState.teams.find(t => t.id === msg.teamId);
           if (team) {
+            const wasEliminated = team.eliminated;
             team.players[msg.playerIndex] = !team.players[msg.playerIndex];
             team.eliminated = team.players.every(p => !p);
+            
+            if (!wasEliminated && team.eliminated) {
+               broadcast({ type: 'teamEliminated', data: { name: team.name, finishes: team.finishes, id: team.id } });
+            }
           }
           break;
         }
@@ -104,9 +109,10 @@ wss.on('connection', (ws) => {
 
         case 'eliminateTeam': {
           const team = gameState.teams.find(t => t.id === msg.teamId);
-          if (team) {
+          if (team && !team.eliminated) {
             team.players = [false, false, false, false];
             team.eliminated = true;
+            broadcast({ type: 'teamEliminated', data: { name: team.name, finishes: team.finishes, id: team.id } });
           }
           break;
         }
