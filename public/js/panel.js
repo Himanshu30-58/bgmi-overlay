@@ -370,7 +370,7 @@ if (btnResetNames) {
       'This will reset all team names back to TEAM 1, TEAM 2, etc.',
       () => {
         currentState.teams.forEach((t, idx) => {
-          send({ type: 'updateTeamName', teamId: t.id, name: \`TEAM \${idx + 1}\` });
+          send({ type: 'updateTeamName', teamId: t.id, name: `TEAM ${idx + 1}` });
         });
       }
     );
