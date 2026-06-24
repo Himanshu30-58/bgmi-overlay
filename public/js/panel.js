@@ -15,6 +15,10 @@ const inputTeamCount = $('#input-team-count');
 const toggleSort = $('#toggle-sort');
 const teamsGrid = $('#teams-grid');
 
+const btnSaveNames = $('#btn-save-names');
+const btnLoadNames = $('#btn-load-names');
+const btnResetNames = $('#btn-reset-names');
+
 // Stats
 const statTeamsAlive = $('#stat-teams-alive');
 const statPlayersAlive = $('#stat-players-alive');
@@ -318,6 +322,59 @@ function showConfirmDialog(title, message, onConfirm) {
 // ─── Helpers ─────────────────────────────────────────────────
 function escapeAttr(str) {
   return str.replace(/"/g, '&quot;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+}
+
+// ─── Team Roster Controls ────────────────────────────────────
+if (btnSaveNames) {
+  btnSaveNames.addEventListener('click', () => {
+    if (!currentState) return;
+    const names = currentState.teams.map(t => t.name);
+    localStorage.setItem('bgmi_team_names', JSON.stringify(names));
+    
+    const originalText = btnSaveNames.textContent;
+    btnSaveNames.textContent = 'Saved!';
+    setTimeout(() => btnSaveNames.textContent = originalText, 2000);
+  });
+}
+
+if (btnLoadNames) {
+  btnLoadNames.addEventListener('click', () => {
+    if (!currentState) return;
+    const saved = localStorage.getItem('bgmi_team_names');
+    if (saved) {
+      try {
+        const names = JSON.parse(saved);
+        names.forEach((name, idx) => {
+          if (idx < currentState.teams.length) {
+            send({ type: 'updateTeamName', teamId: currentState.teams[idx].id, name: name });
+          }
+        });
+        
+        const originalText = btnLoadNames.textContent;
+        btnLoadNames.textContent = 'Loaded!';
+        setTimeout(() => btnLoadNames.textContent = originalText, 2000);
+      } catch(e) {
+        console.error('Failed to load team names', e);
+      }
+    } else {
+      alert('No saved team names found. Click Save first!');
+    }
+  });
+}
+
+if (btnResetNames) {
+  btnResetNames.addEventListener('click', () => {
+    if (!currentState) return;
+    showConfirmDialog(
+      'Reset Team Names?',
+      'This will reset all team names back to TEAM 1, TEAM 2, etc.',
+      () => {
+        currentState.teams.forEach((t, idx) => {
+          send({ type: 'updateTeamName', teamId: t.id, name: \`TEAM \${idx + 1}\` });
+        });
+      }
+    );
+  });
 }
 
 // ─── Start ───────────────────────────────────────────────────

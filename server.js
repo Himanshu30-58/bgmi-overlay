@@ -20,12 +20,35 @@ let gameState = {
   sortByAlive: true
 };
 
-function initDefaultTeams(count = 16) {
+const defaultTeamNames = [
+  "4 MAN DESTROYERS",
+  "INIMICALS ESPORTS",
+  "TEAM 4 MANTRA",
+  "TEAM JRG",
+  "ZENITH UNITED",
+  "ANGRY OFFICIALS",
+  "7 SKY ESPORTS",
+  "TEAM NINJA",
+  "TEAM YODDHA",
+  "ZONEOUT ESPORTS",
+  "ANGRY ESPORTS",
+  "BLAZE ACADEMY",
+  "SHADOW REAPERS ESPORTS",
+  "TEAM XUVON",
+  "ENVY YOUTH",
+  "TEAM REQUIEM",
+  "HAGEMARU ESPORTS",
+  "TEAM AGNI",
+  "SENTINELS ESPORTS",
+  "TEAM 295 ESPORTS"
+];
+
+function initDefaultTeams(count = 20) {
   gameState.teams = [];
   for (let i = 0; i < count; i++) {
     gameState.teams.push({
       id: i + 1,
-      name: `TEAM ${i + 1}`,
+      name: defaultTeamNames[i] || `TEAM ${i + 1}`,
       finishes: 0,
       players: [true, true, true, true],
       eliminated: false
@@ -33,7 +56,7 @@ function initDefaultTeams(count = 16) {
   }
 }
 
-initDefaultTeams();
+initDefaultTeams(20);
 
 // ─── WebSocket Handling ──────────────────────────────────────
 function broadcast(data) {

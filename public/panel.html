@@ -54,7 +54,7 @@
     </div>
     <div class="settings-group">
       <label>Teams</label>
-      <input type="number" id="input-team-count" value="16" min="1" max="25">
+      <input type="number" id="input-team-count" value="20" min="1" max="25">
     </div>
     <div class="settings-group">
       <label>Sort by Alive</label>
@@ -63,16 +63,24 @@
         <span class="toggle-slider"></span>
       </label>
     </div>
+    <div class="settings-group">
+      <label>Team Names</label>
+      <div style="display:flex;gap:4px;">
+        <button id="btn-save-names" class="btn btn-teal" style="padding: 6px 10px; font-size: 11px;" title="Save names to browser">Save</button>
+        <button id="btn-load-names" class="btn btn-teal" style="padding: 6px 10px; font-size: 11px;" title="Load saved names">Load</button>
+        <button id="btn-reset-names" class="btn btn-red" style="padding: 6px 10px; font-size: 11px;" title="Reset to TEAM 1, TEAM 2...">Reset</button>
+      </div>
+    </div>
   </section>
 
   <!-- ─── Live Stats Summary ──────────────────────── -->
   <section class="stats-summary">
     <div class="stat-card">
-      <span class="stat-value" id="stat-teams-alive">16</span>
+      <span class="stat-value" id="stat-teams-alive">20</span>
       <span class="stat-label">Teams Alive</span>
     </div>
     <div class="stat-card">
-      <span class="stat-value" id="stat-players-alive">64</span>
+      <span class="stat-value" id="stat-players-alive">80</span>
       <span class="stat-label">Players Alive</span>
     </div>
     <div class="stat-card eliminated-stat">
