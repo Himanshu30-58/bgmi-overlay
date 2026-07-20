@@ -1,0 +1,104 @@
+{
+  "tesseract_path": null,
+  "use_easyocr": true,
+  "bluestacks_window_title": "BlueStacks App Player",
+  "server_url": "ws://localhost:4000",
+  "screen_resolution": [
+    1920,
+    1080
+  ],
+  "killfeed_region": {
+    "x": 330,
+    "y": 470,
+    "width": 970,
+    "height": 280
+  },
+  "ocr_interval_ms": 500,
+  "fuzzy_match_threshold": 65,
+  "kill_display_duration_sec": 5,
+  "debug_mode": true,
+  "save_debug_screenshots": true,
+  "slot_crop_params": {
+    "min_width_pct": 0.12,
+    "min_height_pct": 0.08,
+    "max_width_pct": 0.45,
+    "max_height_pct": 0.35,
+    "padding": 5
+  },
+  "bgmi_windows": {
+    "bgmi1": {
+      "x1": 20,
+      "y1": 105,
+      "x2": 835,
+      "y2": 530
+    },
+    "bgmi2": {
+      "x1": 980,
+      "y1": 60,
+      "x2": 1930,
+      "y2": 558
+    },
+    "bgmi3": {
+      "x1": 10,
+      "y1": 600,
+      "x2": 960,
+      "y2": 1105
+    }
+  },
+  "fixed_slots": [
+    {
+      "x1": 20,
+      "y1": 105,
+      "x2": 238,
+      "y2": 230
+    },
+    {
+      "x1": 309,
+      "y1": 105,
+      "x2": 526,
+      "y2": 230
+    },
+    {
+      "x1": 599,
+      "y1": 105,
+      "x2": 818,
+      "y2": 230
+    },
+    {
+      "x1": 20,
+      "y1": 255,
+      "x2": 238,
+      "y2": 380
+    },
+    {
+      "x1": 309,
+      "y1": 255,
+      "x2": 526,
+      "y2": 380
+    },
+    {
+      "x1": 599,
+      "y1": 255,
+      "x2": 818,
+      "y2": 380
+    },
+    {
+      "x1": 20,
+      "y1": 398,
+      "x2": 238,
+      "y2": 525
+    },
+    {
+      "x1": 309,
+      "y1": 398,
+      "x2": 526,
+      "y2": 525
+    },
+    {
+      "x1": 599,
+      "y1": 398,
+      "x2": 818,
+      "y2": 525
+    }
+  ]
+}

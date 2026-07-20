@@ -52,9 +52,14 @@
       <label>Match #</label>
       <input type="number" id="input-match-num" value="1" min="1" max="99">
     </div>
-    <div class="settings-group">
-      <label>Teams</label>
-      <input type="number" id="input-team-count" value="20" min="1" max="25">
+    <div class="settings-group" style="flex: 2;">
+      <label>Slot Range</label>
+      <div style="display:flex; gap:4px; align-items:center;">
+        <input type="number" id="input-slot-start" value="5" min="1" max="25" style="width: 40px; padding: 4px;">
+        <span>to</span>
+        <input type="number" id="input-slot-end" value="22" min="1" max="25" style="width: 40px; padding: 4px;">
+        <button id="btn-apply-slots" class="btn btn-teal" style="padding: 4px 8px; font-size: 11px;">Apply</button>
+      </div>
     </div>
     <div class="settings-group">
       <label>Sort by Alive</label>
@@ -64,11 +69,14 @@
       </label>
     </div>
     <div class="settings-group">
-      <label>Team Names</label>
-      <div style="display:flex;gap:4px;">
+      <label>Actions</label>
+      <div style="display:flex;gap:4px;flex-wrap:wrap;">
         <button id="btn-save-names" class="btn btn-teal" style="padding: 6px 10px; font-size: 11px;" title="Save names to browser">Save</button>
         <button id="btn-load-names" class="btn btn-teal" style="padding: 6px 10px; font-size: 11px;" title="Load saved names">Load</button>
-        <button id="btn-reset-names" class="btn btn-red" style="padding: 6px 10px; font-size: 11px;" title="Reset to TEAM 1, TEAM 2...">Reset</button>
+        <button id="btn-reset-names" class="btn btn-red" style="padding: 6px 10px; font-size: 11px;" title="Reset to TEAM 1, TEAM 2...">Reset Names</button>
+        <input type="file" id="input-roster-ss" accept="image/*" multiple style="display:none;">
+        <button id="btn-auto-roster" class="btn btn-teal" style="padding: 6px 10px; font-size: 11px; background-color: #f59e0b;" title="Auto-detect from multiple screenshots">🔍 OCR Roster</button>
+        <button id="btn-kill-noshows" class="btn btn-red" style="padding: 6px 10px; font-size: 11px;" title="Eliminate teams missing from scanner">💀 Kill No-Shows</button>
       </div>
     </div>
   </section>

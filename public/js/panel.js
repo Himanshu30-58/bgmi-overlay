@@ -11,7 +11,7 @@ const btnReset = $('#btn-reset');
 const inputTitle = $('#input-title');
 const inputMap = $('#input-map');
 const inputMatchNum = $('#input-match-num');
-const inputTeamCount = $('#input-team-count');
+// Team count removed, replaced by slot range
 const toggleSort = $('#toggle-sort');
 const teamsGrid = $('#teams-grid');
 
@@ -69,9 +69,6 @@ function syncUI() {
   inputMap.value = currentState.mapName;
   if (document.activeElement !== inputMatchNum) {
     inputMatchNum.value = currentState.matchNumber;
-  }
-  if (document.activeElement !== inputTeamCount) {
-    inputTeamCount.value = currentState.teams.length;
   }
   toggleSort.checked = currentState.sortByAlive;
 
@@ -284,10 +281,33 @@ inputMatchNum.addEventListener('change', () => {
   send({ type: 'updateMatch', matchNumber: parseInt(inputMatchNum.value) || 1 });
 });
 
-inputTeamCount.addEventListener('change', () => {
-  const count = parseInt(inputTeamCount.value) || 16;
-  send({ type: 'setTeamCount', count });
-});
+const inputSlotStart = document.getElementById('input-slot-start');
+const inputSlotEnd = document.getElementById('input-slot-end');
+const btnApplySlots = document.getElementById('btn-apply-slots');
+const btnKillNoshows = document.getElementById('btn-kill-noshows');
+
+if (btnApplySlots) {
+  btnApplySlots.addEventListener('click', () => {
+    const startSlot = parseInt(inputSlotStart.value) || 1;
+    const endSlot = parseInt(inputSlotEnd.value) || 20;
+    
+    showConfirmDialog(
+      'Apply Slot Range?',
+      `This will completely reset the lobby and create teams from Slot ${startSlot} to ${endSlot}. All points and names will be lost!`,
+      () => send({ type: 'setSlotRange', startSlot, endSlot })
+    );
+  });
+}
+
+if (btnKillNoshows) {
+  btnKillNoshows.addEventListener('click', () => {
+    showConfirmDialog(
+      'Kill No-Shows?',
+      'This will eliminate any team that the Auto-Scanner has NOT seen in the last 15 seconds.',
+      () => send({ type: 'eliminateNoShows' })
+    );
+  });
+}
 
 toggleSort.addEventListener('change', () => {
   send({ type: 'toggleSort', sortByAlive: toggleSort.checked });
@@ -377,5 +397,54 @@ if (btnResetNames) {
   });
 }
 
+const btnAutoRoster = $('#btn-auto-roster');
+const inputRosterSS = $('#input-roster-ss');
+
+if (btnAutoRoster && inputRosterSS) {
+  btnAutoRoster.addEventListener('click', () => {
+    inputRosterSS.click();
+  });
+
+  inputRosterSS.addEventListener('change', async (e) => {
+    const files = e.target.files;
+    if (!files || files.length === 0) return;
+
+    const originalText = btnAutoRoster.innerHTML;
+    btnAutoRoster.innerHTML = '⏳ Uploading...';
+    btnAutoRoster.disabled = true;
+
+    const formData = new FormData();
+    for (let i = 0; i < files.length; i++) {
+      formData.append('screenshots', files[i]);
+    }
+
+    try {
+      const response = await fetch('/upload-roster', {
+        method: 'POST',
+        body: formData
+      });
+      const result = await response.json();
+      
+      if (response.ok) {
+        btnAutoRoster.innerHTML = '✅ Success!';
+        console.log('OCR Results:', result.roster);
+      } else {
+        alert('OCR Failed: ' + (result.error || 'Unknown error'));
+        btnAutoRoster.innerHTML = '❌ Failed';
+      }
+    } catch (err) {
+      alert('Upload error: ' + err.message);
+      btnAutoRoster.innerHTML = '❌ Error';
+    }
+
+    setTimeout(() => {
+      btnAutoRoster.innerHTML = originalText;
+      btnAutoRoster.disabled = false;
+    }, 3000);
+    
+    // Clear input
+    inputRosterSS.value = '';
+  });
+}
 // ─── Start ───────────────────────────────────────────────────
 connect();
