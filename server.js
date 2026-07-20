@@ -2,6 +2,9 @@ const express = require('express');
 const { WebSocketServer } = require('ws');
 const http = require('http');
 const path = require('path');
+const multer = require('multer');
+const { exec } = require('child_process');
+const fs = require('fs');
 
 const app = express();
 const server = http.createServer(app);
@@ -9,6 +12,77 @@ const wss = new WebSocketServer({ server });
 
 // Serve static files
 app.use(express.static(path.join(__dirname, 'public')));
+
+// ─── File Upload & OCR ─────────────────────────────────────────
+const uploadDir = path.join(__dirname, 'auto', 'debug');
+if (!fs.existsSync(uploadDir)) {
+  fs.mkdirSync(uploadDir, { recursive: true });
+}
+
+const storage = multer.diskStorage({
+  destination: function (req, file, cb) {
+    cb(null, uploadDir);
+  },
+  filename: function (req, file, cb) {
+    cb(null, 'slot_screenshot_latest.png');
+  }
+});
+const upload = multer({ storage: storage });
+
+app.post('/upload-roster', upload.array('screenshots', 10), (req, res) => {
+  if (!req.files || req.files.length === 0) {
+    return res.status(400).json({ error: 'No files uploaded' });
+  }
+
+  const scriptPath = path.join(__dirname, 'auto', 'roster_ocr.py');
+  
+  // Create a space-separated list of quoted paths
+  const imagePaths = req.files.map(f => `"${f.path}"`).join(' ');
+  
+  console.log(`Running OCR script on multiple images...`);
+  // Note: we might need to use 'python' or 'python3' depending on the environment
+  exec(`python "${scriptPath}" ${imagePaths}`, (error, stdout, stderr) => {
+    if (error) {
+      console.error(`OCR Error: ${error.message}`);
+      return res.status(500).json({ error: 'OCR processing failed', details: error.message });
+    }
+    
+    // Read the newly generated roster.json
+    const rosterPath = path.join(__dirname, 'auto', 'roster.json');
+    if (fs.existsSync(rosterPath)) {
+      try {
+        const rosterData = JSON.parse(fs.readFileSync(rosterPath, 'utf8'));
+        
+        // Broadcast the loadRoster message so the server processes it correctly
+        // Instead of having the client send loadRoster, the server can just do what loadRoster does.
+        if (rosterData.teams && Array.isArray(rosterData.teams)) {
+          rosterData.teams.forEach((rosterTeam, idx) => {
+            // rosterTeam contains { slot, teamId, players: [{ original, stripped }] }
+            // we will format the team name based on players, or we can just update the team name to something
+            // Usually the roster returns just the players. The previous script didn't extract team name, 
+            // but the users want player names in the team name field, or a custom formatted string.
+            // Let's create a combined string of player names to show in the panel.
+            if (idx < gameState.teams.length) {
+              const playerNames = rosterTeam.players.filter(p => !p.original.startsWith('PLAYER_')).map(p => p.original).join(', ');
+              if (playerNames) {
+                 gameState.teams[idx].name = playerNames;
+              }
+            }
+          });
+          console.log(`Roster loaded from uploaded image: ${rosterData.teams.length} teams updated`);
+          broadcast({ type: 'state', data: gameState });
+        }
+
+        res.json({ success: true, message: 'OCR completed successfully', roster: rosterData });
+      } catch (parseError) {
+         console.error('Error parsing roster.json:', parseError);
+         res.status(500).json({ error: 'Failed to read OCR results' });
+      }
+    } else {
+      res.status(500).json({ error: 'OCR did not generate roster.json' });
+    }
+  });
+});
 
 // ─── Game State ──────────────────────────────────────────────
 let gameState = {
@@ -20,35 +94,34 @@ let gameState = {
   sortByAlive: true
 };
 
-const defaultTeamNames = [
-  "4 MAN DESTROYERS",
-  "INIMICALS ESPORTS",
-  "TEAM 4 MANTRA",
-  "TEAM JRG",
-  "ZENITH UNITED",
-  "ANGRY OFFICIALS",
-  "7 SKY ESPORTS",
-  "TEAM NINJA",
-  "TEAM YODDHA",
-  "ZONEOUT ESPORTS",
-  "ANGRY ESPORTS",
-  "BLAZE ACADEMY",
-  "SHADOW REAPERS ESPORTS",
-  "TEAM XUVON",
-  "ENVY YOUTH",
-  "TEAM REQUIEM",
-  "HAGEMARU ESPORTS",
-  "TEAM AGNI",
-  "SENTINELS ESPORTS",
-  "TEAM 295 ESPORTS"
-];
+// Slot-to-team-name mapping (from Weekly War slot list)
+const slotTeamNames = {
+  5: "ELEMENTRIX ESPORTS",
+  6: "ELITE UNDERGODS",
+  7: "NOVA FORCE",
+  8: "BLOODLUST ESPORTS",
+  9: "HAGEMARU",
+  10: "SHADOW FORCE ESPORTS",
+  11: "VALOR ESPORTS",
+  12: "4 MAVERICKS",
+  13: "WINTER ESPORT",
+  14: "SIGNED TO GOD (STG)",
+  15: "TOXIC WORLD",
+  16: "ZENEX ESPORTS",
+  17: "KYRO ESPORTS",
+  18: "DOWN ZERO ESPORTS",
+  19: "TITAN BLAST",
+  20: "BLOOD HUNTERS ESPORTS",
+  21: "ARCANE ENFORCERS",
+  22: "TEAM NINJA"
+};
 
-function initDefaultTeams(count = 20) {
+function initDefaultTeams() {
   gameState.teams = [];
-  for (let i = 0; i < count; i++) {
+  for (let slot = 5; slot <= 22; slot++) {
     gameState.teams.push({
-      id: i + 1,
-      name: defaultTeamNames[i] || `TEAM ${i + 1}`,
+      id: slot,
+      name: slotTeamNames[slot] || `TEAM ${slot}`,
       finishes: 0,
       players: [true, true, true, true],
       eliminated: false
@@ -56,7 +129,7 @@ function initDefaultTeams(count = 20) {
   }
 }
 
-initDefaultTeams(20);
+initDefaultTeams();
 
 // ─── WebSocket Handling ──────────────────────────────────────
 function broadcast(data) {
@@ -170,6 +243,90 @@ wss.on('connection', (ws) => {
         case 'getState': {
           ws.send(JSON.stringify({ type: 'state', data: gameState }));
           return; // Don't broadcast for getState
+        }
+
+        case 'bulkStatsUpdate': {
+          if (Array.isArray(msg.teams)) {
+            let stateChanged = false;
+            msg.teams.forEach(update => {
+              const team = gameState.teams.find(t => t.id === update.teamId);
+              if (team) {
+                // Update lastSeen timestamp when we receive stats for this team
+                team.lastSeen = Date.now();
+                
+                if (update.finishes !== undefined && update.finishes > team.finishes) {
+                   team.finishes = update.finishes;
+                   stateChanged = true;
+                }
+                if (Array.isArray(update.players_alive)) {
+                   const wasEliminated = team.eliminated;
+                   // Only allow Alive -> Dead transitions. Once dead, stay dead.
+                   team.players = team.players.map((currentAlive, i) => {
+                       const newAlive = update.players_alive[i];
+                       return currentAlive && newAlive; // If currently dead, stay dead.
+                   });
+                   team.eliminated = team.players.every(p => !p);
+                   
+                   if (!wasEliminated && team.eliminated) {
+                     broadcast({ type: 'teamEliminated', data: { name: team.name, finishes: team.finishes, id: team.id } });
+                   }
+                   stateChanged = true;
+                }
+              }
+            });
+            // If we only broadcast when things change, it saves bandwidth
+            if (!stateChanged) return;
+          }
+          break;
+        }
+
+        case 'setSlotRange': {
+          const start = Math.max(1, msg.startSlot);
+          const end = Math.max(start, msg.endSlot);
+          
+          gameState.teams = [];
+          for (let i = start; i <= end; i++) {
+            gameState.teams.push({
+              id: i,
+              name: slotTeamNames[i] || `TEAM ${i}`,
+              finishes: 0,
+              players: [true, true, true, true],
+              eliminated: false,
+              lastSeen: null
+            });
+          }
+          break;
+        }
+
+        case 'eliminateNoShows': {
+          const cutoff = Date.now() - 15000; // 15 seconds
+          let stateChanged = false;
+          
+          gameState.teams.forEach(team => {
+            // If team was never seen, or hasn't been seen in 15 seconds
+            if (!team.eliminated && (!team.lastSeen || team.lastSeen < cutoff)) {
+              team.players = [false, false, false, false];
+              team.eliminated = true;
+              broadcast({ type: 'teamEliminated', data: { name: team.name, finishes: team.finishes, id: team.id } });
+              stateChanged = true;
+            }
+          });
+          
+          if (!stateChanged) return;
+          break;
+        }
+
+        case 'loadRoster': {
+          // Bulk update team names from the Python OCR roster
+          if (msg.teams && Array.isArray(msg.teams)) {
+            msg.teams.forEach((rosterTeam, idx) => {
+              if (idx < gameState.teams.length) {
+                gameState.teams[idx].name = rosterTeam.name;
+              }
+            });
+            console.log(`Roster loaded: ${msg.teams.length} teams updated`);
+          }
+          break;
         }
 
         default:
