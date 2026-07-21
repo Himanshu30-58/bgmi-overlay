@@ -35,22 +35,22 @@ from killfeed import WebSocketClient, get_ocr_reader
 
 # 9 slot positions within the ORIGINAL BGMI window crop
 BGMI_SLOT_COORDS = [
-    (20,  105, 238, 230),   # Slot 0
-    (309, 105, 526, 230),   # Slot 1
-    (599, 105, 816, 230),   # Slot 2
-    (20,  255, 238, 380),   # Slot 3
-    (309, 255, 526, 380),   # Slot 4
-    (599, 255, 816, 380),   # Slot 5
-    (20,  398, 238, 525),   # Slot 6
-    (309, 398, 526, 525),   # Slot 7
-    (599, 398, 816, 525),   # Slot 8
+    (1,  1, 218, 128),   # Slot 0
+    (291, 1, 507, 128),   # Slot 1
+    (579, 1, 797, 128),   # Slot 2
+    (1,  145, 218, 278),   # Slot 3
+    (291, 145, 507, 278),   # Slot 4
+    (579, 145, 797, 278),   # Slot 5
+    (1,  291, 218, 424),   # Slot 6
+    (291, 291, 507, 424),   # Slot 7
+    (579, 291, 797, 424),   # Slot 8
 ]
 
 # Same slots but ×4 for the upscaled BGMI image
 BGMI_SLOT_COORDS_4X = [(x1*4, y1*4, x2*4, y2*4) for x1, y1, x2, y2 in BGMI_SLOT_COORDS]
 
 # Slot number crop within the ORIGINAL slot (×4 for upscaled)
-SLOT_NUM_CROP_ORIG = (6, 0, 42, 37)
+SLOT_NUM_CROP_ORIG = (6, 0, 41, 37)
 SLOT_NUM_CROP_4X = (6*4, 0, 42*4, 37*4)  # (24, 0, 168, 148)
 
 # Player name regions within the 4x UPSCALED slot image
@@ -63,10 +63,10 @@ PLAYER_NAME_COORDS_4X = [
 
 # Kill number regions within the 4x UPSCALED slot image
 KILL_COORDS_4X = [
-    (818, 37,  856, 120),   # Player 1 kills (205*4, 10*4, 214*4, 30*4)
-    (818, 164, 856, 244),   # Player 2 kills (205*4, 41*4, 214*4, 61*4)
-    (818, 284, 856, 364),   # Player 3 kills (205*4, 71*4, 214*4, 91*4)
-    (818, 408, 856, 488),   # Player 4 kills (205*4, 102*4, 214*4, 122*4)
+    (818, 37,  860, 120),   # Player 1 kills (205*4, 10*4, 214*4, 30*4)
+    (818, 164, 860, 244),   # Player 2 kills (205*4, 41*4, 214*4, 61*4)
+    (818, 284, 860, 364),   # Player 3 kills (205*4, 71*4, 214*4, 91*4)
+    (818, 408, 860, 488),   # Player 4 kills (205*4, 102*4, 214*4, 122*4)
 ]
 
 BRIGHTNESS_THRESHOLD = 150  # Above = alive (white), below = dead (gray)
@@ -79,9 +79,10 @@ TEMPLATE_FOLDER = r"C:\Users\himan\Pictures\template"
 # ═══════════════════════════════════════════════════════════════
 
 def preprocess_for_template(img):
-    """Convert image to binary using Otsu thresholding."""
+    """Convert image to binary. Uses max(R,G,B) to preserve colored text on dark backgrounds."""
     if len(img.shape) == 3:
-        gray = cv2.cvtColor(img, cv2.COLOR_BGR2GRAY)
+        # Use max of B,G,R channels — any colored text becomes bright
+        gray = np.max(img, axis=2)
     else:
         gray = img
     _, binary = cv2.threshold(gray, 0, 255, cv2.THRESH_BINARY + cv2.THRESH_OTSU)
@@ -112,7 +113,7 @@ def predict_slot_number(crop, template_folder):
 
         # Resize template to match query size
         template = cv2.resize(template, (query.shape[1], query.shape[0]),
-                              interpolation=cv2.INTER_NEAREST)
+                              interpolation=cv2.INTER_LINEAR)
 
         diff = cv2.absdiff(query, template)
         score = np.sum(diff)
@@ -162,6 +163,7 @@ def extract_kill_number(crop):
     """
     Run OCR on a small crop containing just the kill number digit(s).
     Returns the integer value, or 0 if nothing found.
+    Includes fallback for '1' which is too thin for EasyOCR.
     """
     if len(crop.shape) == 3:
         gray = cv2.cvtColor(crop, cv2.COLOR_BGR2GRAY)
@@ -178,6 +180,18 @@ def extract_kill_number(crop):
             val = int(cleaned)
             if val <= 45:  # Sanity cap
                 return val
+
+    # Fallback: detect thin "1" that EasyOCR misses
+    # "1" is a thin vertical line (bbox width 4-16px, varies by team color/position)
+    # "0" is a wide rectangle (bbox width 19-34px)
+    _, binary = cv2.threshold(gray, 100, 255, cv2.THRESH_BINARY)
+    coords = np.where(binary > 0)
+    if len(coords[0]) > 0:
+        min_x, max_x = coords[1].min(), coords[1].max()
+        bbox_w = max_x - min_x + 1
+        if bbox_w <= 17:  # Thin vertical line = "1"
+            return 1
+
     return 0
 
 # ═══════════════════════════════════════════════════════════════
